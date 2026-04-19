@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Thám Tử Game - Single Question Mode</title>
+    <title>Thám Tử Game - Pro Mode</title>
     <style>
         body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #000; color: #fff; overflow: hidden; touch-action: none; }
         .overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; color: #333; padding: 25px; border-radius: 15px; text-align: center; z-index: 1000; width: 320px; box-shadow: 0 10px 50px rgba(0,0,0,0.8); }
@@ -40,20 +40,21 @@
     </div>
 
     <div id="finish-screen" class="overlay" style="display:none; width: 340px;">
-        <h3 style="margin:0; color:#d93025">PHÂN TÍCH DỮ LIỆU</h3>
+        <h3 style="margin:0; color:#d93025">PHÂN TÍCH Xong!</h3>
         <canvas id="tracking-canvas"></canvas>
         <div style="text-align: left; font-size: 13px; background: #fff5f5; padding: 12px; border-radius: 8px; line-height: 1.6;">
             ⏱️ Thời gian: <b id="res-time"></b><br>
             🎯 Lối chơi: <b id="res-strat"></b>
         </div>
         <div class="bar"><div id="progress"></div></div>
-        <p style="font-size: 11px; color: #888; margin-top: 8px;">Đang chuẩn bị câu trả lời...</p>
+        <p style="font-size: 11px; color: #d93025; margin-top: 8px; font-weight: bold;">
+            Đã tự động Copy kết quả!<br>
+            Nếu Form trống, hãy nhấn "Dán" (Paste).
+        </p>
     </div>
 
     <script>
-        // CẤU HÌNH CHO 1 CÂU HỎI DUY NHẤT
         const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdi1McKiBv68WvdQFKZkDTP6ZMAyTIVYL0XoZ6GMw-FCyTpaw/viewform";
-        // Tôi lấy mã entry đầu tiên từ link pre-filled của bạn
         const ENTRY_ID = "entry.2005620554"; 
 
         let active = false, found = 0, startTime, path = [];
@@ -93,11 +94,9 @@
             const dur = ((Date.now() - startTime)/1000).toFixed(1);
             const range = Math.max(...path.map(p=>p.x)) - Math.min(...path.map(p=>p.x));
             const strategy = range > window.innerWidth / 2 ? "Toàn cảnh" : "Tập trung";
-            
             const pName = document.getElementById('p-name').value;
             const pId = document.getElementById('p-id').value;
             
-            // TẠO CHUỖI GỘP THEO ĐÚNG CẤU TRÚC BẠN MUỐN
             const finalString = `${pName} - ${pId} - ${dur}s - ${strategy}`;
 
             document.getElementById('game-view').style.display = 'none';
@@ -105,6 +104,7 @@
             document.getElementById('res-time').innerText = dur + " giây";
             document.getElementById('res-strat').innerText = strategy;
 
+            // VẼ QUỸ ĐẠO
             const cv = document.getElementById('tracking-canvas');
             const ctx = cv.getContext('2d');
             ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 1.5; ctx.beginPath();
@@ -115,9 +115,17 @@
             });
             ctx.stroke();
 
+            // --- BƯỚC QUAN TRỌNG: TỰ ĐỘNG COPY ---
+            const el = document.createElement('textarea');
+            el.value = finalString;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            // -------------------------------------
+
             setTimeout(() => document.getElementById('progress').style.width = "100%", 100);
 
-            // TỰ ĐỘNG NHẢY SANG FORM SAU 8 GIÂY
             setTimeout(() => {
                 const prefilledUrl = `${FORM_URL}?usp=pp_url&${ENTRY_ID}=${encodeURIComponent(finalString)}`;
                 window.location.href = prefilledUrl;
