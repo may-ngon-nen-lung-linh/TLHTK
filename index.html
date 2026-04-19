@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Thám Tử Game - MS System with Tracking</title>
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #000; color: #fff; overflow: hidden; }
+        .overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; color: #333; padding: 25px; border-radius: 15px; text-align: center; z-index: 1000; width: 320px; box-shadow: 0 10px 50px rgba(0,0,0,0.8); }
+        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+        button { background: #0078d4; color: white; border: none; padding: 15px; font-weight: bold; border-radius: 8px; cursor: pointer; width: 100%; }
+        #game-view { display:none; position: relative; width: 100vw; height: 100vh; cursor: none; }
+        #bg { position: absolute; width: 100%; height: 100%; background: url('https://images.unsplash.com/photo-1618220179428-22790b461013?q=80&w=2560') center/cover; }
+        #flashlight { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 10; pointer-events: none; }
+        .target { position: absolute; font-size: 40px; z-index: 20; opacity: 0; transition: opacity 0.1s; }
+        #hud { position: absolute; top: 20px; left: 20px; background: rgba(255,255,255,0.9); color: #333; padding: 10px 20px; border-radius: 20px; z-index: 100; font-weight: bold; }
+        .bar-container { width: 100%; background: #eee; height: 10px; border-radius: 5px; margin-top: 15px; overflow: hidden; }
+        #progress { width: 0%; height: 100%; background: #0078d4; transition: width 10s linear; }
+        #tracking-canvas { background: #000; border: 2px solid #ccc; border-radius: 10px; width: 100%; height: 150px; margin: 10px 0; display: block; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen" class="overlay">
+        <h2>🔦 Thám Tử Đêm</h2>
+        <input type="text" id="p-name" placeholder="Họ và tên">
+        <input type="text" id="p-id" placeholder="MSSV">
+        <button onclick="startGame()">BẮT ĐẦU CHƠI</button>
+    </div>
+
+    <div id="game-view">
+        <div id="bg"></div>
+        <div id="flashlight"></div>
+        <div id="hud">Mục tiêu: <span id="count">3</span>/3</div>
+        <div class="target" id="t1" onclick="hit(this)">🔑</div>
+        <div class="target" id="t2" onclick="hit(this)">💊</div>
+        <div class="target" id="t3" onclick="hit(this)">👛</div>
+    </div>
+
+    <div id="finish-screen" class="overlay" style="display:none; width: 350px;">
+        <h2 style="color:#0078d4; margin-top:0">📊 PHÂN TÍCH QUỸ ĐẠO</h2>
+        
+        <canvas id="tracking-canvas"></canvas>
+
+        <div style="text-align: left; font-size: 13px; background: #f9f9f9; padding: 10px; border-radius: 8px;">
+            <p>⏱️ <b>Thời gian:</b> <span id="res-time"></span></p>
+            <p>🎯 <b>Chiến lược:</b> <b id="res-strat" style="color:#d13438"></b></p>
+            <p id="res-desc" style="color:#666; font-style: italic; margin-top: 5px;"></p>
+        </div>
+        <div class="bar-container"><div id="progress"></div></div>
+        <p style="font-size: 11px; color: #999; margin-top: 10px;">Đang đồng bộ kết quả lên bảng xếp hạng...</p>
+    </div>
+
+    <script>
+        const FORM_URL = "https://forms.office.com/Pages/ResponsePage.aspx?id=wP2psVYdPUykgYCf_4om2ydbVe3lrW5Pq1SG7-a4k8FUMjJNM04yNktaRktaS1A0TUFVNzFJVlZSTC4u";
+        let active = false, found = 0, startTime, path = [];
+
+        function startGame() {
+            if(!document.getElementById('p-name').value || !document.getElementById('p-id').value) return alert("Vui lòng nhập đủ thông tin!");
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('game-view').style.display = 'block';
+            document.querySelectorAll('.target').forEach(t => {
+                t.style.left = (Math.random() * 75 + 10) + "%";
+                t.style.top = (Math.random() * 75 + 10) + "%";
+            });
+            active = true; startTime = Date.now(); path = [];
+        }
+
+        function handleMove(e) {
+            if(!active) return;
+            const x = e.clientX || e.touches[0].clientX;
+            const y = e.clientY || e.touches[0].clientY;
+            
+            document.getElementById('flashlight').style.background = `radial-gradient(circle 120px at ${x}px ${y}px, transparent 0%, rgba(0,0,0,0.98) 100%)`;
+            document.querySelectorAll('.target').forEach(t => {
+                const r = t.getBoundingClientRect();
+                const d = Math.sqrt((x-(r.left+25))**2 + (y-(r.top+25))**2);
+                t.style.opacity = d < 120 ? 1 : 0;
+                t.style.pointerEvents = d < 120 ? 'auto' : 'none';
+            });
+            path.push({x, y});
+        }
+
+        window.addEventListener('mousemove', handleMove);
+        window.addEventListener('touchmove', (e) => { handleMove(e); e.preventDefault(); }, {passive:false});
+
+        function hit(el) {
+            el.remove(); found++;
+            document.getElementById('count').innerText = 3 - found;
+            if(found === 3) showAnalysis();
+        }
+
+        function drawPath() {
+            const canvas = document.getElementById('tracking-canvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            const screenW = window.innerWidth, screenH = window.innerHeight;
+
+            ctx.clearRect(0, 0, w, h);
+            ctx.strokeStyle = '#39FF14'; // Màu xanh dạ quang
+            ctx.lineWidth = 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+            if (path.length > 1) {
+                ctx.beginPath();
+                // Vẽ lại đường đi từ tọa độ màn hình sang tọa độ canvas thu nhỏ
+                ctx.moveTo((path[0].x / screenW) * w, (path[0].y / screenH) * h);
+                path.forEach(point => {
+                    ctx.lineTo((point.x / screenW) * w, (point.y / screenH) * h);
+                });
+                ctx.stroke();
+            }
+        }
+
+        function showAnalysis() {
+            active = false;
+            const dur = ((Date.now() - startTime)/1000).toFixed(1);
+            
+            // Tính toán chiến lược dựa trên độ phủ ngang
+            const pathX = path.map(p => p.x);
+            const range = Math.max(...pathX) - Math.min(...pathX);
+            const strategy = range > window.innerWidth / 2 ? "Toàn cảnh (Scanning)" : "Cục bộ (Focused)";
+            const desc = range > window.innerWidth / 2 ? "Quỹ đạo rộng, bao phủ màn hình." : "Quỹ đạo tập trung, ít tốn sức.";
+            
+            const name = document.getElementById('p-name').value;
+            const id = document.getElementById('p-id').value;
+
+            document.getElementById('game-view').style.display = 'none';
+            document.getElementById('finish-screen').style.display = 'block';
+            document.getElementById('res-time').innerText = dur + " giây";
+            document.getElementById('res-strat').innerText = strategy;
+            document.getElementById('res-desc').innerText = desc;
+
+            // Vệ lại đường đi (Nút thắt của yêu cầu này)
+            drawPath();
+
+            // Chạy thanh tiến trình 10 giây
+            setTimeout(() => { document.getElementById('progress').style.width = "100%"; }, 100);
+
+            // Copy kết quả dự phòng
+            navigator.clipboard.writeText(`${name} - ${id} - ${dur}s - ${strategy}`);
+
+            // Chuyển hướng sau 10 giây (kéo dài hơn để sinh viên kịp xem hình vẽ)
+            setTimeout(() => {
+                // Pre-fill URL giữ nguyên như cũ
+                const finalUrl = `${FORM_URL}&r4595874246834d8d9f95066465352601=${encodeURIComponent(name)}&rc3833777085c49438067c29367c37853=${encodeURIComponent(id)}&r131a9829871542a6963236e74652438c=${encodeURIComponent(dur + 's - ' + strategy)}`;
+                window.location.href = finalUrl;
+            }, 10000); 
+        }
+    </script>
+</body>
+</html>
