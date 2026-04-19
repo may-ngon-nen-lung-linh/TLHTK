@@ -3,37 +3,35 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Thám Tử Game - Hard Mode</title>
+    <title>Thám Tử Game - Auto Fill Mode</title>
     <style>
         body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #000; color: #fff; overflow: hidden; touch-action: none; }
         .overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; color: #333; padding: 25px; border-radius: 15px; text-align: center; z-index: 1000; width: 320px; box-shadow: 0 10px 50px rgba(0,0,0,0.8); }
-        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
-        button { background: #d93025; color: white; border: none; padding: 15px; font-weight: bold; border-radius: 8px; cursor: pointer; width: 100%; }
+        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        button { background: #d93025; color: white; border: none; padding: 15px; font-weight: bold; border-radius: 8px; cursor: pointer; width: 100%; font-size: 16px; }
         #game-view { display:none; position: relative; width: 100vw; height: 100vh; cursor: none; }
-        #bg { position: absolute; width: 100%; height: 100%; background: url('https://images.unsplash.com/photo-1618220179428-22790b461013?q=80&w=2560') center/cover; filter: brightness(0.5); }
+        #bg { position: absolute; width: 100%; height: 100%; background: url('https://images.unsplash.com/photo-1618220179428-22790b461013?q=80&w=2560') center/cover; filter: brightness(0.4); }
         #flashlight { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 10; pointer-events: none; }
-        /* VẬT PHẨM NHỎ HƠN VÀ MỜ HƠN */
-        .target { position: absolute; font-size: 25px; z-index: 20; opacity: 0; transition: opacity 0.3s; user-select: none; filter: grayscale(100%) contrast(150%); }
+        .target { position: absolute; font-size: 25px; z-index: 20; opacity: 0; transition: opacity 0.3s; user-select: none; filter: grayscale(100%); }
         #hud { position: absolute; top: 20px; left: 20px; background: rgba(217, 48, 37, 0.9); color: #fff; padding: 10px 20px; border-radius: 20px; z-index: 100; font-weight: bold; }
-        #tracking-canvas { background: #000; border: 1px solid #444; border-radius: 8px; width: 100%; height: 150px; margin: 10px 0; }
+        #tracking-canvas { background: #000; border: 1px solid #444; border-radius: 8px; width: 100%; height: 150px; margin: 10px 0; display: block; }
         .bar { width: 100%; background: #eee; height: 8px; border-radius: 4px; margin-top: 10px; overflow: hidden; }
-        #progress { width: 0%; height: 100%; background: #d93025; transition: width 10s linear; }
+        #progress { width: 0%; height: 100%; background: #d93025; transition: width 8s linear; }
     </style>
 </head>
 <body>
 
     <div id="login-screen" class="overlay">
-        <h2 style="color:#d93025">🔴 CHẾ ĐỘ KHÓ</h2>
-        <p style="font-size: 13px; color: #666;">Đèn pin nhỏ hơn, vật phẩm khó nhìn hơn!</p>
+        <h2 style="color:#d93025; margin-top:0">🕵️‍♂️ ĐIỀU TRA VIÊN</h2>
         <input type="text" id="p-name" placeholder="Họ và tên">
-        <input type="text" id="p-id" placeholder="MSSV">
-        <button onclick="startGame()">BẮT ĐẦU THỬ THÁCH</button>
+        <input type="text" id="p-id" placeholder="Mã số sinh viên">
+        <button onclick="startGame()">BẮT ĐẦU CHƠI</button>
     </div>
 
     <div id="game-view">
         <div id="bg"></div>
         <div id="flashlight"></div>
-        <div id="hud">Mục tiêu: <span id="count">5</span>/5</div>
+        <div id="hud">Tang vật: <span id="count">5</span>/5</div>
         <div class="target" id="t1" onclick="hit(this)">🗝️</div>
         <div class="target" id="t2" onclick="hit(this)">💉</div>
         <div class="target" id="t3" onclick="hit(this)">🕶️</div>
@@ -42,45 +40,50 @@
     </div>
 
     <div id="finish-screen" class="overlay" style="display:none; width: 340px;">
-        <h3 style="margin:0; color:#d93025">PHÂN TÍCH CHIẾN THUẬT</h3>
+        <h3 style="margin:0; color:#d93025">PHÂN TÍCH QUỸ ĐẠO</h3>
         <canvas id="tracking-canvas"></canvas>
         <div style="text-align: left; font-size: 13px; background: #fff5f5; padding: 12px; border-radius: 8px; border: 1px solid #ffe3e3;">
-            ⏱️ <b>Thời gian:</b> <span id="res-time"></span><br>
-            🎯 <b>Lối chơi:</b> <span id="res-strat" style="font-weight:bold"></span>
+            ⏱️ Thời gian: <b id="res-time"></b><br>
+            🎯 Lối chơi: <b id="res-strat"></b>
         </div>
         <div class="bar"><div id="progress"></div></div>
-        <p style="font-size: 11px; color: #888; margin-top: 8px;">Dữ liệu đang được gửi tới Google Sheets...</p>
+        <p style="font-size: 11px; color: #888; margin-top: 8px;">Đang tự động điền hồ sơ...</p>
     </div>
 
     <script>
-        const FORM_ID = "1FAIpQLSdi1McKiBv68WvdQFKZkDTP6ZMAyTIVYL0XoZ6GMw-FCyTpaw";
+        // --- CẤU HÌNH TỰ ĐỘNG ĐIỀN GOOGLE FORM ---
+        const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdi1McKiBv68WvdQFKZkDTP6ZMAyTIVYL0XoZ6GMw-FCyTpaw/viewform";
+        // Các mã entry lấy từ link pre-filled của bạn
+        const ENTRY_NAME = "entry.2005620554"; 
+        const ENTRY_ID = "entry.1045797363";
+        const ENTRY_RESULT = "entry.1065046570";
+
         let active = false, found = 0, startTime, path = [];
 
         function startGame() {
-            if(!document.getElementById('p-name').value || !document.getElementById('p-id').value) return alert("Nhập đủ thông tin!");
+            if(!document.getElementById('p-name').value || !document.getElementById('p-id').value) return alert("Vui lòng nhập đủ thông tin!");
             document.getElementById('login-screen').style.display = 'none';
             document.getElementById('game-view').style.display = 'block';
             document.querySelectorAll('.target').forEach(t => {
-                t.style.left = (Math.random() * 80 + 10) + "%";
-                t.style.top = (Math.random() * 80 + 10) + "%";
+                t.style.left = (Math.random() * 70 + 15) + "%";
+                t.style.top = (Math.random() * 70 + 15) + "%";
             });
             active = true; startTime = Date.now();
         }
 
         function handleMove(e) {
             if(!active) return;
-            const x = e.clientX || (e.touches ? e.touches[0].clientX : 0);
-            const y = e.clientY || (e.touches ? e.touches[0].clientY : 0);
+            const x = (e.clientX || (e.touches ? e.touches[0].clientX : 0));
+            const y = (e.clientY || (e.touches ? e.touches[0].clientY : 0));
             
-            // ĐÈN PIN NHỎ LẠI (Từ 120px xuống 70px)
-            document.getElementById('flashlight').style.background = `radial-gradient(circle 70px at ${x}px ${y}px, transparent 0%, rgba(0,0,0,0.99) 100%)`;
+            // Đèn pin nhỏ (Hard mode)
+            document.getElementById('flashlight').style.background = `radial-gradient(circle 75px at ${x}px ${y}px, transparent 0%, rgba(0,0,0,0.99) 100%)`;
             
             document.querySelectorAll('.target').forEach(t => {
                 const r = t.getBoundingClientRect();
                 const d = Math.sqrt((x-(r.left+15))**2 + (y-(r.top+15))**2);
-                // VẬT PHẨM CHỈ HIỆN KHI Ở RẤT GẦN TÂM ĐÈN
-                t.style.opacity = d < 60 ? 0.7 : 0; 
-                t.style.pointerEvents = d < 60 ? 'auto' : 'none';
+                t.style.opacity = d < 65 ? 0.7 : 0;
+                t.style.pointerEvents = d < 65 ? 'auto' : 'none';
             });
             path.push({x, y});
         }
@@ -88,27 +91,32 @@
         window.addEventListener('mousemove', handleMove);
         window.addEventListener('touchmove', (e) => { handleMove(e); e.preventDefault(); }, {passive:false});
 
-        function hit(el) { 
-            el.style.display = 'none'; 
-            found++; 
-            document.getElementById('count').innerText = 5 - found; 
-            if(found === 5) showResult(); 
+        function hit(el) {
+            el.style.display = 'none';
+            found++;
+            document.getElementById('count').innerText = 5 - found;
+            if(found === 5) showAnalysis();
         }
 
-        function showResult() {
+        function showAnalysis() {
             active = false;
             const dur = ((Date.now() - startTime)/1000).toFixed(1);
-            const range = Math.max(...path.map(p=>p.x)) - Math.min(...path.map(p=>p.x));
-            const strategy = range > window.innerWidth / 2 ? "Quét diện rộng" : "Tìm kiếm tỉ mỉ";
+            const pathX = path.map(p => p.x);
+            const range = Math.max(...pathX) - Math.min(...pathX);
+            const strategy = range > window.innerWidth / 2 ? "Toàn cảnh" : "Tỉ mỉ";
             
+            const name = document.getElementById('p-name').value;
+            const id = document.getElementById('p-id').value;
+
             document.getElementById('game-view').style.display = 'none';
             document.getElementById('finish-screen').style.display = 'block';
-            document.getElementById('res-time').innerText = dur + " giây";
+            document.getElementById('res-time').innerText = dur + "s";
             document.getElementById('res-strat').innerText = strategy;
 
+            // Vẽ quỹ đạo
             const cv = document.getElementById('tracking-canvas');
             const ctx = cv.getContext('2d');
-            ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 1; ctx.beginPath();
+            ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 1.5; ctx.beginPath();
             path.forEach((p, i) => {
                 const tx = (p.x / window.innerWidth) * cv.width;
                 const ty = (p.y / window.innerHeight) * cv.height;
@@ -116,15 +124,14 @@
             });
             ctx.stroke();
 
+            // Chạy thanh tiến trình
             setTimeout(() => document.getElementById('progress').style.width = "100%", 100);
 
+            // TỰ ĐỘNG CHUYỂN HƯỚNG VÀ ĐIỀN LINK
             setTimeout(() => {
-                const prefilledUrl = `https://docs.google.com/forms/d/e/${FORM_ID}/viewform?usp=pp_url` +
-                                     `&entry.2005620554=${encodeURIComponent(document.getElementById('p-name').value)}` +
-                                     `&entry.1045797363=${encodeURIComponent(document.getElementById('p-id').value)}` +
-                                     `&entry.1065046570=${encodeURIComponent(dur + "s - " + strategy)}`;
-                window.location.href = prefilledUrl;
-            }, 10000);
+                const finalUrl = `${FORM_URL}?usp=pp_url&${ENTRY_NAME}=${encodeURIComponent(name)}&${ENTRY_ID}=${encodeURIComponent(id)}&${ENTRY_RESULT}=${encodeURIComponent(dur + 's - ' + strategy)}`;
+                window.location.href = finalUrl;
+            }, 8000); // Đợi 8 giây để sinh viên xem quỹ đạo rồi mới chuyển trang
         }
     </script>
 </body>
